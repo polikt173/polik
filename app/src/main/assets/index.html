@@ -2174,7 +2174,7 @@ function foodSheet(){stopScan();stopPhoto();
   const mealChips=`<div class="chips mealc">${MEALS.map(([m,n])=>`<button class="chip ${FM===m?'on':''}" data-fm="${m}">${n}</button>`).join('')}</div>`;
   const tabs=`<div class="tabs">${[['find','Пошук'],['own','Своє'],['ai','ШІ'],['scan','Код']].filter(t=>t[0]!=='scan'||!window.claude).map(t=>`<button class="${FT===t[0]?'on':''}" data-ft="${t[0]}">${t[1]}</button>`).join('')}</div>`;
   let h='';
-  if(FT==='find')h=`<input id="fq" placeholder="Пошук: гречка, яйце, банан…" autocomplete="off"><button class="btn sec w" style="margin-top:8px" data-onlinefood="1">Шукати в онлайн-базі Open Food Facts</button><div id="onlineR"></div><div class="res" id="fres"></div>`;
+  if(FT==='find')h=`<input id="fq" placeholder="Пошук: гречка, яйце, банан…" autocomplete="off"><button class="btn sec w" id="onlineB" style="margin-top:8px;display:none" data-onlinefood="1">Шукати в онлайн-базі Open Food Facts</button><div id="onlineR"></div><div class="res" id="fres"></div>`;
   if(FT==='own')h=`<h3 style="margin-top:6px">Мої рецепти</h3><div class="sm mut">Збери страву з продуктів, і програма сама порахує ккал на 100 г.</div>
     ${S.recipes.map(r=>{const f=recFood(r);return`<div class="item"><div class="grow" data-rcpick="${esc(r.id)}" style="cursor:pointer"><div class="nm">${esc(r.n)}</div><div class="sm mut">${r.items.length} інгр. · ${r0(f.k)} ккал на 100 г${f.u?` · порція ${f.u} г`:''}</div></div><button class="x" aria-label="Редагувати" data-rcedit="${esc(r.id)}">${I.edit}</button></div>`}).join('')}
     <button class="btn sec w" style="margin-top:10px" data-rcnew="1">${I.plus} Новий рецепт</button>
@@ -2221,6 +2221,7 @@ function findList(q){
     const sc=f=>{const n=f.n.toLowerCase(),e=(f.en||'').toLowerCase();return n.startsWith(raw[0])||e.startsWith(raw[0])?2:raw.every(t=>ws(n,t)||ws(e,t))?1:0};
     list=list.map((f,i)=>[f,sc(f),i]).sort((a,b)=>b[1]-a[1]||a[2]-b[2]).map(x=>x[0]).slice(0,60)}
   window._fl=list;
+  {const ob=$('#onlineB'),or=$('#onlineR'),none=!!q&&!list.some(f=>!f.hdr);if(ob)ob.style.display=none?'':'none';if(or&&!none)or.innerHTML=''}
   el.innerHTML=list.map((f,i)=>f.hdr?`<div class="sm mut" style="margin-top:10px">${f.hdr}</div>`:f.set?`<div class="item" data-mset="${esc(f.set.id)}"><div class="grow"><div class="nm">${esc(f.set.n)}</div><div class="sm mut">${f.set.items.length} ${f.set.items.length===1?'продукт':f.set.items.length<5?'продукти':'продуктів'} · Б ${r1(sum(f.set.items).p)} Ж ${r1(sum(f.set.items).f)} В ${r1(sum(f.set.items).c)}</div></div><span class="k">${r0(sum(f.set.items).k)}</span><button class="x" aria-label="Видалити набір" data-msetdel="${esc(f.set.id)}">${I.x}</button></div>`:`<div class="item" data-pick="${i}"><div class="grow"><div class="nm">${esc(f.n)}${f.rec?' <span class="sm mut">· рецепт</span>':f.ai?' <span class="sm mut">· ШІ ≈</span>':f.mine?' <span class="sm mut">· моє</span>':f.estimate?' <span class="sm mut">· ≈</span>':''}</div><div class="sm mut">Б ${r1(f.p)} Ж ${r1(f.f)} В ${r1(f.c)} на 100 ${U(f)}</div></div><span class="k">${r0(f.k)}</span></div>`).join('')||'<div class="empty">Нічого не знайшов — додай у «Своє» або спитай ШІ</div>';
 }
 // ---------- рецепти: страва з кількох продуктів, ккал на 100 г рахуються самі ----------
