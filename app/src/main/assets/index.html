@@ -122,7 +122,7 @@ nav button.on span.p{background:rgba(var(--accrgb),.16)}
 .anim .bar i{animation:grow .8s var(--ease) .2s both}
 @keyframes grow{from{transform:scaleX(0)}}
 .fadein{animation:fade .25s ease both}
-.scanbox{position:relative;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:4/3;margin-top:4px}.scanbox video{width:100%;height:100%;object-fit:cover;display:block;background:#000}.scanwait{position:absolute;inset:0;display:grid;place-items:center;color:#cfcfcf;font-size:14px;pointer-events:none}.scanline{position:absolute;left:10%;right:10%;top:50%;height:2px;background:var(--acc);box-shadow:0 0 12px var(--acc);animation:scan 1.6s ease-in-out infinite alternate}@keyframes scan{from{transform:translateY(-60px)}to{transform:translateY(60px)}}
+.scanbox{position:relative;border-radius:18px;overflow:hidden;background:#000;height:170px;margin-top:4px}.scanbox video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#000}.scanframe{position:absolute;left:12%;right:12%;top:22%;bottom:22%;border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.38);pointer-events:none}.scanframe:before,.scanframe:after{content:'';position:absolute;inset:-2px;border-radius:12px;border:3px solid var(--acc);-webkit-mask:linear-gradient(#000 0 0) left/22px 100% no-repeat,linear-gradient(#000 0 0) right/22px 100% no-repeat;mask:linear-gradient(#000 0 0) left/22px 100% no-repeat,linear-gradient(#000 0 0) right/22px 100% no-repeat}.scanframe:after{display:none}[hidden]{display:none!important}.scanwait{position:absolute;inset:0;display:grid;place-items:center;color:#cfcfcf;font-size:14px;pointer-events:none}.scanline{position:absolute;left:15%;right:15%;top:50%;height:2px;background:var(--acc);box-shadow:0 0 12px var(--acc);animation:scan 1.6s ease-in-out infinite alternate}@keyframes scan{from{transform:translateY(-38px)}to{transform:translateY(38px)}}
 .sec-t{font-size:13px;color:var(--mut);font-weight:700;margin:18px 2px 0}
 @media(max-width:380px){.hero{grid-template-columns:120px minmax(0,1fr);gap:12px}.ring,.ring svg{width:120px;height:120px}.macros{gap:8px}}
 .top{display:flex;align-items:center;gap:10px}.top h1{margin:2px 0 0}
@@ -226,7 +226,7 @@ body.calm *,body.calm *::before,body.calm *::after{animation:none!important;tran
 .rest .num{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;min-width:74px}
 .rest .bar{flex:1;margin:0}.rest .bar i{background:linear-gradient(90deg,#5ef2d6,#22b8cf);transition:width 1s linear}
 .rest.done{animation:pop .5s var(--ease) 2}
-.phbox{position:relative;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:4/3;margin-top:10px}.phbox video,.phbox img{width:100%;height:100%;object-fit:cover;display:block}
+.phbox{position:relative;border-radius:18px;overflow:hidden;background:#000;height:min(62vw,280px);margin-top:10px}.phbox video,.phbox img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .phbox .btn{position:absolute;left:50%;bottom:12px;transform:translateX(-50%)}
 .g2b{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.g2b .btn{display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 8px;overflow:hidden}
 .fc{font-weight:700;color:var(--ink)}
@@ -2044,7 +2044,7 @@ function foodSheet(){stopScan();stopPhoto();
     <label class="row" style="margin-top:12px;color:var(--ink);font-size:15px;gap:10px"><input type="checkbox" id="cL" style="width:22px;min-height:22px;flex:none">Це напій (рахувати в мл)</label>
     <button class="btn w" style="margin-top:12px" data-savecustom="1">Зберегти і додати</button>
     <h3 style="margin-top:18px">Швидко: тільки калорії</h3><div class="g2"><div><label for="qN">Що</label><input id="qN" placeholder="Обід в їдальні"></div><div><label for="qK">Ккал</label><input id="qK" inputmode="numeric"></div></div><button class="btn sec w" style="margin-top:10px" data-quick="1">Додати</button>`;
-  if(FT==='scan')h=`<div class="scanbox" id="scanBox" hidden><video id="scanV" playsinline muted autoplay poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video><div class="scanwait" id="scanWait">Вмикаю камеру…</div><div class="scanline"></div></div><div class="hint" id="scanHint" hidden style="text-align:center">Наведи камеру на штрих-код</div>
+  if(FT==='scan')h=`<div class="scanbox" id="scanBox" hidden><video id="scanV" playsinline muted autoplay poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video><div class="scanframe"></div><div class="scanwait" id="scanWait">Вмикаю камеру…</div><div class="scanline"></div></div><div class="hint" id="scanHint" hidden style="text-align:center">Наведи камеру на штрих-код</div>
     <button class="btn w" style="margin-top:10px" data-scan="1" id="scanB">Сканувати камерою</button>
     <label for="bc">Або введи цифри штрих-коду</label><div class="row"><input id="bc" inputmode="numeric" placeholder="4820000000000" autocomplete="off"><button class="btn sec" data-bcfind="1">Знайти</button></div><div id="bcR"></div>`;
   if(FT==='ai')h=`${canPhoto()?`<div class="g2b"><button class="btn sec" data-phcam="1">${I.cam} Фото їжі</button><button class="btn sec" data-phgal="1">${I.img} З галереї</button></div><input type="file" id="phF" accept="image/*" hidden><div id="phArea"></div>`:''}<label for="aiT">Опиши, що з’їв — ШІ розкладе на продукти і порахує</label><textarea id="aiT" placeholder="2 яйця, 2 скибки хліба з маслом, кава з молоком"></textarea><button class="btn w" style="margin-top:10px" data-ai="1" id="aiB">Порахувати</button><div id="aiR"></div>`;
@@ -2237,7 +2237,7 @@ function loadZx(){if(window.ZXing)return Promise.resolve();if(zxLoad)return zxLo
 async function startScan(){
   const box=$('#scanBox'),v=$('#scanV'),btn=$('#scanB'),out=$('#bcR');if(!box)return;
   try{await loadZx()}catch(e){out.innerHTML='<div class="empty">Сканер тут недоступний.</div>';return}
-  scanOn=true;box.hidden=false;const sw=$('#scanWait');if(sw)sw.hidden=false;v.onplaying=()=>{const w=$('#scanWait');if(w)w.hidden=true};$('#scanHint').hidden=false;btn.textContent='Зупинити';out.innerHTML='';
+  scanOn=true;box.hidden=false;const sw=$('#scanWait');if(sw)sw.hidden=false;v.onplaying=()=>{const w=$('#scanWait');if(w)w.hidden=true};$('#scanHint').hidden=false;btn.textContent='Зупинити';out.innerHTML='';try{box.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){}
   try{
     zxr=new ZXing.BrowserMultiFormatReader();
     await zxr.decodeFromConstraints({video:{facingMode:'environment'}},v,(res)=>{if(res&&scanOn){const c=res.getText();stopScan();if(navigator.vibrate)try{navigator.vibrate(60)}catch(e){}$('#bc')&&($('#bc').value=c);lookupCode(c)}});
