@@ -42,6 +42,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if (code == 49374) {
+            com.google.zxing.integration.android.IntentResult scan = com.google.zxing.integration.android.IntentIntegrator.parseActivityResult(code, result, data);
+            String value = scan == null ? null : scan.getContents();
+            if (web != null) web.evaluateJavascript("window.onNativeBarcode&&window.onNativeBarcode(" + (value == null ? "null" : org.json.JSONObject.quote(value)) + ")", null);
+            return;
+        }
         if (code == REQ_FILE) {
             if (fileCb != null) fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
             fileCb = null;
@@ -71,6 +77,19 @@ public class MainActivity extends Activity {
 
     // Міст для сторінки: нагадування і дозвіл на сповіщення
     class Native {
+        @JavascriptInterface public void scanBarcode() { runOnUiThread(() -> {
+            try {
+                com.google.zxing.integration.android.IntentIntegrator scanner = new com.google.zxing.integration.android.IntentIntegrator(MainActivity.this);
+                scanner.setDesiredBarcodeFormats(com.google.zxing.integration.android.IntentIntegrator.ALL_CODE_TYPES);
+                scanner.setPrompt("Наведи камеру на штрихкод продукту");
+                scanner.setBeepEnabled(false);
+                scanner.setOrientationLocked(false);
+                scanner.initiateScan();
+            } catch (Exception e) { if(web != null) web.evaluateJavascript("window.onNativeBarcode&&window.onNativeBarcode(null)", null); }
+        }); }
+        @JavascriptInterface public String healthData() { return HealthSync.cached(MainActivity.this).toString(); }
+        @JavascriptInterface public void healthPermissions() { runOnUiThread(() -> HealthSync.permissions(MainActivity.this)); }
+        @JavascriptInterface public void healthRefresh() { runOnUiThread(() -> refreshHealth()); }
         @JavascriptInterface public void setReminders(String json) { Reminders.save(MainActivity.this, json); }
         @JavascriptInterface public String notifState() {
             if (Build.VERSION.SDK_INT >= 33) {
@@ -135,9 +154,13 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void refreshHealth() {
+        HealthSync.refresh(this, () -> { if (web != null) web.evaluateJavascript("window.onHealthChanged&&window.onHealthChanged()", null); });
+    }
     @Override
     protected void onResume() {
         super.onResume();
+        refreshHealth();
         if (web != null) web.evaluateJavascript("window.dispatchEvent(new Event('notifchange'))", null);
     }
 
@@ -154,13 +177,25 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
-        s.setAllowFileAccess(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(true);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
         s.setMediaPlaybackRequiresUserGesture(false);
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                Uri u = r.getUrl();
+                if ("https".equals(u.getScheme()) && "appassets.androidplatform.net".equals(u.getHost()) && u.getPort() == -1 && "/assets/index.html".equals(u.getPath())) return false;
+                if (r.isForMainFrame() && ("https".equals(u.getScheme()) || "http".equals(u.getScheme()))) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
+                }
+                return true;
+            }
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 return loader.shouldInterceptRequest(r.getUrl());
@@ -189,6 +224,8 @@ public class MainActivity extends Activity {
             @Override
             public void onPermissionRequest(final PermissionRequest req) {
                 runOnUiThread(() -> {
+                    Uri origin = req.getOrigin();
+                    if (!"https".equals(origin.getScheme()) || !"appassets.androidplatform.net".equals(origin.getHost()) || origin.getPort() != -1) { req.deny(); return; }
                     boolean cam = false;
                     for (String r : req.getResources())
                         if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) cam = true;
@@ -214,8 +251,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code == 42) { refreshHealth(); return; }
         if (code == 2) { web.evaluateJavascript("window.dispatchEvent(new Event('notifchange'))", null); return; }
-        if (pending != null) {
+        if (code == 1 && pending != null) {
             if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED)
                 pending.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
             else pending.deny();
