@@ -91,7 +91,7 @@ public class MainActivity extends Activity {
                     for(String url:urls){
                         java.net.HttpURLConnection conn=null;
                         try{
-                            conn=(java.net.HttpURLConnection)new java.net.URL(url).openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(5000);conn.setReadTimeout(6000);conn.setRequestProperty("User-Agent","Forma/2.19 (https://github.com/polikt173/polik)");conn.setRequestProperty("Accept","application/json");status=conn.getResponseCode();
+                            conn=(java.net.HttpURLConnection)new java.net.URL(url).openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(5000);conn.setReadTimeout(6000);conn.setRequestProperty("User-Agent","Forma/2.20 (https://github.com/polikt173/polik)");conn.setRequestProperty("Accept","application/json");status=conn.getResponseCode();
                             if(status>=200&&status<300){try(java.io.InputStream in=conn.getInputStream();java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>2000000)throw new java.io.IOException("Response too large");}body=out.toString("UTF-8");}new org.json.JSONObject(body);break;}
                         }catch(Exception e){status=0;body="";}finally{if(conn!=null)conn.disconnect();}
                     }
