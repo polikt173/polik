@@ -2231,10 +2231,11 @@ const n=p.product_name_uk||p.product_name||p.product_name_en;if(!n)return null;
 return {id:nid(),code:String(p.code||''),n:String(n+(p.brands?' ('+String(p.brands).split(',')[0]+')':'')).slice(0,100),k:r1(k),p:r1(num(nu.proteins_100g)),f:r1(num(nu.fat_100g)),c:r1(num(nu.carbohydrates_100g)),fb:r1(num(nu.fiber_100g)),sg:r1(num(nu.sugars_100g)),sl:r1(num(nu.salt_100g)||num(nu.sodium_100g)*2.5),u:num(p.serving_quantity)||0,un:'порція',source:'off',updated:p.last_modified_t||0,...((String(p.product_quantity_unit||'').toLowerCase()==='ml'||/(ml|мл|cl|л)$/i.test(String(p.quantity||'').trim())||(p.categories_tags||[]).includes('en:beverages'))?{l:1}:{})}}
 function storeFood(f){const old=S.custom.find(x=>(f.code&&x.code===f.code)||foodKey(x.n)===foodKey(f.n));if(old&&old.source==='label'&&f.source!=='label')return old;S.custom=S.custom.filter(x=>x!==old);S.custom.unshift({...f,id:old?old.id:f.id||nid()});touch('main');return S.custom[0]}
 const offPending=new Map();
+function offHttpError(status){return Object.assign(Error('HTTP '+status),{status})}
 window.onOffResponse=(id,status,body)=>{const f=offPending.get(id);if(f){offPending.delete(id);f(status,body)}};
-async function offRequest(kind,value){if(window.Native&&Native.offRequest){return new Promise((ok,no)=>{const id=nid();const timer=setTimeout(()=>{offPending.delete(id);no(Error('timeout'))},26000);offPending.set(id,(status,body)=>{clearTimeout(timer);try{if(status<200||status>=300)throw Error('HTTP '+status);ok(JSON.parse(body))}catch(e){no(e)}});try{Native.offRequest(id,kind,value)}catch(e){clearTimeout(timer);offPending.delete(id);no(e)}})}
+async function offRequest(kind,value){if(window.Native&&Native.offRequest){return new Promise((ok,no)=>{const id=nid();const timer=setTimeout(()=>{offPending.delete(id);no(Error('timeout'))},26000);offPending.set(id,(status,body)=>{clearTimeout(timer);try{if(status<200||status>=300)throw offHttpError(status);ok(JSON.parse(body))}catch(e){no(e)}});try{Native.offRequest(id,kind,value)}catch(e){clearTimeout(timer);offPending.delete(id);no(e)}})}
 const url=kind==='product'?'https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(value)+'?fields='+OFFFIELDS:'https://search.openfoodfacts.org/search?q='+encodeURIComponent(value)+'&page_size=25&langs=uk,en&fields='+OFFFIELDS;
-const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);try{const r=await fetch(url,{signal:ctrl.signal});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(timer)}}
+const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);try{const r=await fetch(url,{signal:ctrl.signal});if(!r.ok)throw offHttpError(r.status);return await r.json()}finally{clearTimeout(timer)}}
 async function onlineFoods(){const q=$('#fq')?.value.trim(),out=$('#onlineR');if(!q||!out){toast('Введи назву продукту');return}out.textContent='Шукаю в онлайн-базі…';try{const j=await offRequest('search',q),rows=j.products||j.hits?.hits||j.hits||j.results||[];if(!out.isConnected||$('#fq')?.value.trim()!==q)return;window._online=(Array.isArray(rows)?rows:[]).map(x=>offFood(x._source||x)).filter(Boolean);out.innerHTML='<div class="hint">Open Food Facts · перевіряй дані на етикетці</div>'+window._online.map((f,i)=>'<button class="item w" data-onlinepick="'+i+'"><span class="grow">'+esc(f.n)+'</span><b>'+f.k+' ккал</b></button>').join('')+(window._online.length?'':'<div class="empty">Не знайдено продуктів із харчовою цінністю.</div>')}catch(e){if(out.isConnected)out.textContent='Не вдалося підключитися до Open Food Facts ('+String(e.message||'мережа').slice(0,40)+').'}if(out.isConnected&&$('#fq')?.value.trim()===q)out.insertAdjacentHTML('beforeend','<button class="btn sec w" data-aifromsearch="1">Знайти через ШІ</button>')}
 
 function findList(q){
@@ -2428,7 +2429,15 @@ function stopScan(){scanOn=false;if(zxr){try{zxr.reset()}catch(e){}zxr=null}cons
 async function lookupCode(code){
 const out=$('#bcR');if(!out)return;code=String(code).trim();const mine=S.custom.find(f=>f.code===code&&f.source==='label');if(mine){portion(mine);return}const local=LOCAL_DRINKS.find(f=>f.code===code);if(local){portion(local);return}const cached=S.custom.find(f=>f.code===code);if(cached){portion(cached);return}out.textContent='Шукаю…';
 const fallback=msg=>{if(out.isConnected)out.innerHTML='<div class="empty">'+msg+'</div><button class="btn sec w" data-labelmanual="'+esc(code)+'">Ввести дані з упаковки</button>'+(canPhoto()&&GK?'<button class="btn sec w" data-lblgo="'+esc(code)+'">Фото етикетки</button>':'')};
-try{const j=await offRequest('product',code),f=j.status===1&&offFood(j.product);if(!f){fallback('Немає харчової цінності для цього коду.');return}if(out.isConnected)portion(storeFood({...f,code}));}catch(e){fallback('Помилка мережі. Перевір інтернет.')}
+try{
+  const j=await offRequest('product',code);
+  if(j.status===0){fallback('Штрихкод відсутній у базі.');return}
+  const f=j.status===1&&j.product&&offFood(j.product);
+  if(!f){fallback('Немає харчової цінності для цього коду.');return}
+  if(out.isConnected)portion(storeFood({...f,code}));
+}catch(e){
+  fallback(e.status===404?'Штрихкод відсутній у базі.':e.status>=100?'Сервіс бази продуктів недоступний. Спробуй пізніше.':'Помилка мережі. Перевір інтернет.');
+}
 }
 
 function celebrate(msg){
