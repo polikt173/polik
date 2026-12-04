@@ -1525,6 +1525,7 @@ FOODS.push(
   {"n":"Шаурма м’ясна","en":"Meat shawarma","alias":"шаурма мясна","k":183.1,"p":11.25,"f":8.78,"c":14.08,"fb":1.25,"sg":1.79,"sl":0.83,"u":700,"un":"порція","estimate":1},
   {"n":"Гірос у лаваші","en":"Gyros in lavash","alias":"гірос в лаваші гирос","k":206.54,"p":10.79,"f":8.37,"c":21.55,"fb":1.23,"sg":1.62,"sl":0.75,"u":415,"un":"порція","estimate":1}
 );
+const UA_MARKET_FOODS=[["Молоко Премія ультрапастеризоване 2,5%","Сільпо Premiya",53,2.8,2.5,4.7,100,"","https://silpo.ua/product/moloko-ultrapasteryzovane-premiia-2-5-799508"],["Молоко Премія ультрапастеризоване 1%","Сільпо Premiya",39,2.9,1,4.7,100,"","https://silpo.ua/product/moloko-ultrapasteryzovane-premiia-1-799507"],["Сир Премія Українські традиції 50%","Сільпо Premiya",363,26.7,28.5,0,100,"","https://silpo.ua/product/syr-premiia-ukrainski-tradytsii-50-404600"],["Сир кисломолочний Повна Чаша 9%","Сільпо Povna chasha",168,18,9,3.8,185,"","https://silpo.ua/product/syr-kyslomolochnyi-povna-chasha-9-1009994"],["Рис Повна Чаша довгозернистий сухий","Сільпо Povna chasha",333,7,1,74,100,"","https://silpo.ua/product/rys-povna-chasha-dovgozernystyi-961216"],["Арахіс Своя Лінія Сир","АТБ Svoya liniya",456,19,25.5,38,70,"2999300084637","https://proe.info/uk/food/arakhis-svoya-liniya-syr"],["Молоко Своя Лінія ультрапастеризоване 1%","АТБ Svoya liniya",39.6,2.9,1,4.7,100,"","https://www.tablycjakalorijnosti.com.ua/brand/svoya-liniya"],["Тортилья Своя Лінія мультизернова","АТБ Svoya liniya",262,8.4,4.5,41,100,"","https://www.tablycjakalorijnosti.com.ua/brand/svoya-liniya"],["Морозиво Розумний вибір варене згущене молоко","АТБ Rozumnyi vybir",192,4,7.9,26,100,"","https://www.tablycjakalorijnosti.com.ua/brand/rozumnyy-vybir"]].map(([n,alias,k,p,f,c,u,code,sourceUrl])=>({n,alias,k,p,f,c,u,un:'порція',source:'catalog',sourceUrl,...(code?{code}:{})}));FOODS.push(...UA_MARKET_FOODS);
 const FBYN={};FOODS.forEach(f=>FBYN[f.n]=f);
 // група варіантів: «Ковбаса варена», «Ковбаса копчена»… дають групу «ковба»
 const grp=n=>{n=String(n||'');const i=n.indexOf(' · ');if(i>0)return n.slice(0,i).toLowerCase();const w=n.split(/[\s(]/)[0].toLowerCase();return w.length>5?w.slice(0,5):w};
@@ -1825,7 +1826,7 @@ function vGym(){
   return`<h1>Тренування</h1>
   <div class="kp"><div><b>${week.length}</b><span class="sm mut">тренувань за 7 днів</span></div><div><b>${r0(week.reduce((a,x)=>a+vol(x.w),0)/1000*10)/10} т</b><span class="sm mut">об’єм за тиждень</span></div><div><b>${r0(week.reduce((a,x)=>a+(+x.w.min||0),0))}</b><span class="sm mut">хвилин</span></div></div>
   <button class="btn w" style="margin-top:12px" data-neww="1">Почати тренування</button>
-  <div class="card"><h3>Історія</h3>${all.slice(0,25).map(({d,w})=>`<div class="item" data-editw="${esc(w.id)}" data-wd="${d}" style="cursor:pointer"><div class="grow"><div class="nm">${esc(w.n||'Тренування')}</div><div class="sm mut">${esc(fmtD(d))} · ${w.ex.map(e=>esc(e.n)).slice(0,3).join(', ')}${w.ex.length>3?'…':''}</div></div><span class="k">${r0(vol(w))} кг</span></div>`).join('')||'<div class="empty">Тут з’являться твої тренування</div>'}</div>
+  <div class="card"><h3>Історія</h3>${all.slice(0,25).map(({d,w})=>`<div class="item" data-editw="${esc(w.id)}" data-wd="${d}" style="cursor:pointer"><div class="grow"><div class="nm">${esc(w.n||'Тренування')}</div><div class="sm mut">${esc(fmtD(d))} · ${w.ex.map(e=>esc(e.n)).slice(0,3).join(', ')}${w.ex.length>3?'…':''}</div></div><span class="k">${vol(w)>0?r0(vol(w))+' кг':w.ex.reduce((a,e)=>a+e.sets.reduce((b,s)=>b+(+s.r||0),0),0)>0?w.ex.reduce((a,e)=>a+e.sets.reduce((b,s)=>b+(+s.r||0),0),0)+' повт.':r0(w.min)+' хв'}</span></div>`).join('')||'<div class="empty">Тут з’являться твої тренування</div>'}</div>
   <div class="card"><h3>Рекорди</h3>${prs.map(([n,v])=>`<button class="item" style="width:100%;text-align:left" data-exprog="${esc(n)}">${workMark(n)}<div class="grow nm">${esc(n)}</div><span class="k">${r1(v.w)} кг × ${r0(v.r)}</span>${I.r.replace('<svg ','<svg width="16" height="16" style="color:var(--mut);flex:none" ')}</button>`).join('')||'<div class="empty">Запиши вправи з вагою — тут будуть твої максимуми</div>'}</div>`;
 }
 
@@ -2332,7 +2333,12 @@ function newWorkout(){
   <div class="tgrid">${TPL.map(card).join('')}</div>
   <button class="tempty" data-tpl="-1">${I.plus} Пусте тренування</button>`);
 }
-function startW(w,d,id){EXI=-1;W=JSON.parse(JSON.stringify(w));WD=d;WID=id;editW()}
+function exerciseMode(n,category=''){n=String(n||'').toLowerCase();if(/планк|plank|розтяж|stretch|поза|pose|собака мордою|downward dog|воїн|warrior|метелик|butterfly|кобра|cobra|сотня|hundred|обертання|arm circles|нахил до ніг|forward fold|бій з тінню|shadow boxing|робота на мішку|heavy bag/.test(n))return 'time';if(/гантел|dumbbell|штанг|barbell|гир|kettlebell|гоблет|goblet|тренажер|machine|блок|pulldown|жим лежачи|bench press|станов|deadlift|румунськ|romanian|кросовер|cable|молотк|hammer curl|жим ногами|leg press|шраг|shrug/.test(n)&&category!=='cardio')return 'weight';if(category==='cardio'||/біг|running|ходьб|walking|плаван|swimming|велосипед|cycling|скакал|jump rope|футбол|football|баскетбол|basketball|волейбол|volleyball|теніс|tennis|еліпс|elliptical|гребн|rowing/.test(n)&&!/прес|crunch/.test(n))return 'cardio';if(category==='flex')return 'time';if(/віджим|push.up|підтяг|pull.up|dips|брус|скруч|crunch|берпі|burpee|джампінг|jumping|скелелаз|climber|вихід силою|muscle.up|австралійськ|inverted row|підйом ніг у висі|hanging leg|ролик для преса|ab wheel|гіперекстензі|back extension/.test(n)||category==='home')return 'reps';return 'weight'}
+function workoutMode(e,w){return e.mode||exerciseMode(e.n,w.category||'')}
+let workoutClock={start:0,total:0},workoutInterval=0;
+function workoutSeconds(){return Math.floor((workoutClock.total+(workoutClock.start?Date.now()-workoutClock.start:0))/1000)}
+function workoutClockHTML(){return '<div class="card row sp"><div><div class="sm mut">Час тренування</div><b id="workClock">'+fmtS(workoutSeconds())+'</b></div><button class="btn sec" data-workclock="1">'+(workoutClock.start?'Пауза':'Старт')+'</button><button class="btn sec" data-workclockreset="1">Скинути</button></div>'}
+function startW(w,d,id){EXI=-1;W=JSON.parse(JSON.stringify(w));WD=d;WID=id;W.category=W.category||(TPL.find(t=>t.n===W.n||tx(t.n)===W.n)||{}).c||'';W.ex.forEach(e=>{e.mode=e.mode||((e.sets||[]).some(s=>+s.w>0)?'weight':exerciseMode(e.n,W.category));e.sets=e.sets||[];if(e.mode==='time'&&!e.sets.length)e.sets=[{r:'',w:'',sec:30}];});clearInterval(workoutInterval);workoutClock={start:0,total:0};workoutInterval=setInterval(()=>{const el=$('#workClock');if(el)el.textContent=fmtS(workoutSeconds());else if(!$('#wn'))clearInterval(workoutInterval)},1000);editW()}
 // техніка вправи від ШІ (кеш на телефоні)
 let EXI=-1,EXC={};try{EXC=JSON.parse(localStorage.getItem('forma.exinfo')||'{}')}catch(e){}
 function exInfoHTML(n){const o=EXC[n.trim().toLowerCase()];if(o==='load')return'<div class="exi mut">Шукаю техніку…</div>';if(!o)return'';if(o.err)return`<div class="exi mut">${esc(o.err)}</div>`;
@@ -2349,14 +2355,15 @@ async function exInfo(i){const e=W.ex[i];if(!e||!e.n.trim())return;if(EXI===i){E
   const keep=EXC[key];if(W&&W.ex[i]&&EXI===i&&$('#wn'))editW();if(keep&&keep.err)delete EXC[key];
 }
 function editW(){
-  const exH=W.ex.map((e,i)=>{const l=lastFor(e.n);return`<div class="ex"><div class="row sp">${workMark(e.n)}<input value="${esc(e.n)}" data-en="${i}" list="exl" style="font-weight:700"><button class="qx ${EXI===i?'on':''}" aria-label="Техніка" data-exinfo="${i}">?</button><button class="x" aria-label="Прибрати вправу" data-delex="${i}">${I.x}</button></div>${EXI===i?exInfoHTML(e.n):''}
-    ${l?`<div class="hint">Минулого разу: ${l.s.map(s=>`${r0(s.r)}×${r1(s.w)}`).join(', ')}</div>`:''}
-    <div class="set sm mut" style="margin-top:8px"><span>#</span><span>Повтори</span><span>Вага, кг</span><span></span></div>
-    ${e.sets.map((s,j)=>`<div class="set"><span class="mut">${j+1}</span><input inputmode="numeric" value="${esc(s.r)}" data-sr="${i}.${j}" placeholder="10"><input inputmode="decimal" value="${esc(s.w)}" data-sw="${i}.${j}" placeholder="0"><button class="x" aria-label="Прибрати підхід" data-delset="${i}.${j}">${I.x}</button></div>`).join('')}
-    <button class="add" data-addset="${i}">${I.plus} Підхід</button></div>`}).join('');
+  const exH=W.ex.map((e,i)=>{const l=lastFor(e.n),mode=workoutMode(e,W);return`<div class="ex"><div class="row sp">${workMark(e.n)}<input value="${esc(e.n)}" data-en="${i}" list="exl" style="font-weight:700"><button class="qx ${EXI===i?'on':''}" aria-label="Техніка" data-exinfo="${i}">?</button><button class="x" aria-label="Прибрати вправу" data-delex="${i}">${I.x}</button></div>${EXI===i?exInfoHTML(e.n):''}
+    ${l?`<div class="hint">Минулого разу: ${l.s.map(s=>mode==='time'?(s.sec||0)+' с':mode==='weight'?`${r0(s.r)}×${r1(s.w)} кг`:`${r0(s.r)} повт.`).join(', ')}</div>`:''}
+    <select data-exmode="${i}" aria-label="Тип вправи" style="margin-top:8px">${[['weight','З обтяженням'],['reps','Власна вага'],['time','На час'],['cardio','Кардіо / спорт']].map(([k,n])=>'<option value="'+k+'" '+(mode===k?'selected':'')+'>'+n+'</option>').join('')}</select>
+    ${mode==='cardio'?'<div class="hint">Запиши тривалість заняття нижче. Кілограми не потрібні.</div>':`<div class="set sm mut" style="margin-top:8px;grid-template-columns:${mode==='weight'?'24px 1fr 1fr 32px':'24px 1fr 32px'}"><span>#</span><span>${mode==='time'?'Секунди':'Повтори'}</span>${mode==='weight'?'<span>Вага, кг</span>':''}<span></span></div>
+    ${e.sets.map((s,j)=>`<div class="set" style="grid-template-columns:${mode==='weight'?'24px 1fr 1fr 32px':'24px 1fr 32px'}"><span class="mut">${j+1}</span>${mode==='time'?'<input inputmode="numeric" value="'+esc(s.sec??'')+'" data-stime="'+i+'.'+j+'" placeholder="30">': '<input inputmode="numeric" value="'+esc(s.r)+'" data-sr="'+i+'.'+j+'" placeholder="10">'}${mode==='weight'?'<input inputmode="decimal" value="'+esc(s.w)+'" data-sw="'+i+'.'+j+'" placeholder="0">':''}<button class="x" aria-label="Прибрати підхід" data-delset="${i}.${j}">${I.x}</button></div>`).join('')}
+    <button class="add" data-addset="${i}">${I.plus} Підхід</button>`}</div>`}).join('');
   openSheet(`<div class="row sp"><h2>${WID?'Тренування':'Нове тренування'}</h2><button class="x" aria-label="Закрити" data-close="1">${I.x}</button></div>
   <div class="sm mut">${esc(fmtD(WD))}</div>
-  <div id="restW">${restHTML()}</div>
+  ${workoutClockHTML()}<div id="restW">${restHTML()}</div>
   <label for="wn">Назва</label><input id="wn" value="${esc(W.n)}" data-wf="n">
   ${exH}
   <div class="row" style="margin-top:10px"><input id="nex" list="exl" placeholder="Додати вправу"><button class="btn sec" data-addex="1">${I.plus}</button></div>
@@ -2434,7 +2441,7 @@ async function startScan(){
 window.onNativeBarcode=(code)=>{if(!$('#bcR'))return;if(!code){$('#bcR').textContent='Сканування скасовано або камера недоступна. Можна ввести код вручну.';return}$('#bc').value=code;lookupCode(code)};
 function stopScan(){scanOn=false;if(zxr){try{zxr.reset()}catch(e){}zxr=null}const box=$('#scanBox');if(box){box.hidden=true;$('#scanHint').hidden=true;const b=$('#scanB');if(b)b.textContent='Сканувати камерою'}}
 async function lookupCode(code){
-const out=$('#bcR');if(!out)return;code=String(code).trim();const mine=S.custom.find(f=>f.code===code&&f.source==='label');if(mine){portion(mine);return}const local=LOCAL_DRINKS.find(f=>f.code===code);if(local){portion(local);return}const cached=S.custom.find(f=>f.code===code);if(cached){portion(cached);return}
+const out=$('#bcR');if(!out)return;code=String(code).trim();const mine=S.custom.find(f=>f.code===code&&f.source==='label');if(mine){portion(mine);return}const local=LOCAL_DRINKS.concat(UA_MARKET_FOODS).find(f=>f.code===code);if(local){portion(local);return}const cached=S.custom.find(f=>f.code===code);if(cached){portion(cached);return}
 if(!/^\d{8,14}$/.test(code)){out.textContent='Це не штрихкод продукту. Відскануй штрихкод з упаковки або введи його цифри.';return}
 out.textContent='Шукаю…';
 const fallback=msg=>{if(out.isConnected)out.innerHTML='<div class="empty">'+msg+'</div><button class="btn sec w" data-labelmanual="'+esc(code)+'">Ввести дані з упаковки</button>'+(canPhoto()&&GK?'<button class="btn sec w" data-lblgo="'+esc(code)+'">Фото етикетки</button>':'')};
@@ -2570,16 +2577,18 @@ document.addEventListener('click',e=>{
   if(ds.savew){const kg=num($('#wIn').value);if(kg<25||kg>350){toast('Вкажи вагу в кг');return}const t=today();S.weights=S.weights.filter(x=>x.d!==t);S.weights.push({d:t,kg:r1(kg)});S.profile.w=r1(kg);touch('main');toast('Вагу записано');render();return}
   if(ds.neww){newWorkout();return}
   if(ds.wcat){WCAT=ds.wcat;newWorkout();return}
-  if(ds.tpl!==undefined){const i=+ds.tpl,t=TPL[i],nos=t&&(t.c==='cardio'||t.c==='sport')&&t.ex.length===1;startW({n:t?tx(t.n):(LANG==='en'?'Workout':'Тренування'),ex:t?t.ex.map(n=>({n:tx(n),sets:nos?[]:[{r:'',w:''},{r:'',w:''},{r:'',w:''}]})):[],min:nos?30:'',kcal:0,...(t&&t.met?{met:t.met}:{})},cur,null);return}
-  if(ds.repeat){const w=allWorkouts()[0].w;startW({n:w.n,ex:w.ex.map(e=>({n:e.n,sets:e.sets.map(s=>({r:s.r,w:s.w}))})),min:w.min,kcal:0,...(w.met?{met:w.met}:{})},cur,null);return}
+  if(ds.tpl!==undefined){const i=+ds.tpl,t=TPL[i],nos=t&&(t.c==='cardio'||t.c==='sport')&&t.ex.length===1;startW({n:t?tx(t.n):(LANG==='en'?'Workout':'Тренування'),category:t?t.c:'',ex:t?t.ex.map(n=>({n:tx(n),mode:exerciseMode(n,t.c),sets:nos?[]:[{r:'',w:'',sec:''},{r:'',w:'',sec:''},{r:'',w:'',sec:''}]})):[],min:nos?30:'',kcal:0,...(t&&t.met?{met:t.met}:{})},cur,null);return}
+  if(ds.repeat){const w=allWorkouts()[0].w;startW({n:w.n,category:w.category,ex:w.ex.map(e=>({n:e.n,mode:e.mode,sets:e.sets.map(s=>({...s}))})),min:w.min,kcal:0,...(w.met?{met:w.met}:{})},cur,null);return}
   if(ds.editw){const d=ds.wd||cur,w=day(d).ex.find(x=>x.id===ds.editw);if(w)startW(w,d,w.id);return}
-  if(ds.addset){const e=W.ex[+ds.addset],l=e.sets[e.sets.length-1];e.sets.push({r:l?l.r:'',w:l?l.w:''});editW();return}
+  if(ds.workclock){if(workoutClock.start){workoutClock.total+=Date.now()-workoutClock.start;workoutClock.start=0;W.min=Math.max(1,Math.round(workoutSeconds()/60))}else workoutClock.start=Date.now();editW();return}
+  if(ds.workclockreset){workoutClock={start:0,total:0};editW();return}
+  if(ds.addset){const e=W.ex[+ds.addset],l=e.sets[e.sets.length-1];e.sets.push({r:l?l.r:'',w:l?l.w:'',sec:l?l.sec??'':''});editW();return}
   if(ds.delset){const[i,j]=ds.delset.split('.').map(Number);W.ex[i].sets.splice(j,1);editW();return}
   if(ds.exinfo!==undefined){exInfo(+ds.exinfo);return}
   if(ds.delex){EXI=-1;W.ex.splice(+ds.delex,1);editW();return}
-  if(ds.addex){const n=$('#nex').value.trim();if(!n)return;W.ex.push({n,sets:[{r:'',w:''},{r:'',w:''},{r:'',w:''}]});editW();return}
+  if(ds.addex){const n=$('#nex').value.trim();if(!n)return;W.ex.push({n,mode:exerciseMode(n,W.category),sets:[{r:'',w:'',sec:''},{r:'',w:'',sec:''},{r:'',w:'',sec:''}]});editW();return}
   if(ds.savewk){
-    W.ex=W.ex.map(e=>({n:e.n.trim()||(LANG==='en'?'Exercise':'Вправа'),sets:e.sets.filter(s=>String(s.r).trim()!==''||String(s.w).trim()!=='').map(s=>({r:num(s.r),w:num(s.w)}))})).filter(e=>e.sets.length||W.ex.length===1);
+    W.ex=W.ex.map(e=>{const mode=workoutMode(e,W);return {n:e.n.trim()||(LANG==='en'?'Exercise':'Вправа'),mode,sets:mode==='cardio'?[]:e.sets.filter(s=>mode==='time'?num(s.sec)>0:num(s.r)>0).map(s=>({r:mode==='time'?0:num(s.r),w:mode==='weight'?num(s.w):0,sec:mode==='time'?num(s.sec):0}))}}).filter(e=>e.sets.length||e.mode==='cardio');if(!W.ex.length){toast('Запиши хоча б одну вправу');return}if(!num(W.min)&&workoutSeconds()>0)W.min=Math.max(1,Math.round(workoutSeconds()/60));clearInterval(workoutInterval);workoutClock={start:0,total:0};
     W.min=num(W.min);W.kcal=num(W.kcal);if(!W.kcal&&W.min)W.kcal=r0((+W.met||4)*3.5*curW()/200*W.min);
     const d=dayW(WD);if(WID){const i=d.ex.findIndex(x=>x.id===WID);if(i>=0)d.ex[i]={...W,id:WID}}else d.ex.push({...W,id:nid()});
     touch('d-'+WD);closeSheet();celebrate('Тренування збережено!');return}
@@ -2588,13 +2597,14 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
   const t=e.target,ds=t.dataset;
   if(ds.en!==undefined)W.ex[+ds.en].n=t.value;
+  if(ds.stime){const[i,j]=ds.stime.split('.').map(Number);W.ex[i].sets[j].sec=t.value}
   if(ds.sr){const[i,j]=ds.sr.split('.').map(Number);W.ex[i].sets[j].r=t.value}
   if(ds.sw){const[i,j]=ds.sw.split('.').map(Number);W.ex[i].sets[j].w=t.value}
   if(ds.wf)W[ds.wf]=t.value;
   if(ds.rcg!==undefined||t.id==='rcOut'||t.id==='rcP'){recRead();recSum()}
 });
 document.addEventListener('change',e=>{
-  const t=e.target,k=t.dataset.pf;if(!k)return;const p=S.profile;
+  const t=e.target;if(t.dataset.exmode!==undefined&&W){W.ex[+t.dataset.exmode].mode=t.value;editW();return}const k=t.dataset.pf;if(!k)return;const p=S.profile;
   if(k==='sex')p.sex=t.value;else if(k==='act')p.act=+t.value;
   else if(k==='w'){const kg=num(t.value);if(kg>=25&&kg<=350){p.w=r1(kg);const td=today();S.weights=S.weights.filter(x=>x.d!==td);S.weights.push({d:td,kg:p.w})}}
   else if(k==='tw'){const v=num(t.value);p.tw=v>=25&&v<=350?r1(v):0}
