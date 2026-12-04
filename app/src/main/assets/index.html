@@ -320,6 +320,7 @@ body.calm .goal-pulse{animation:none!important}
 :root[data-forma-theme="rose"] .meal .mic{border:1px solid var(--m1)}
 :root[data-forma-theme="ocean"] .meal .mic{border:2px solid color-mix(in srgb,var(--m1) 40%,transparent)}
 #onlineR{display:grid;gap:8px;margin:8px 0}#onlineR:empty{display:none}
+.guidevisual{display:grid;grid-template-columns:72px 1fr;align-items:center;gap:12px;margin-bottom:8px}.guidevisual svg{width:100%;height:auto}.guidevisual>div{text-align:center}
 </style>
 </head>
 <body>
@@ -1819,13 +1820,14 @@ function vToday(){
 }
 
 function allWorkouts(){const out=[];Object.keys(S.days).sort().reverse().forEach(k=>S.days[k].ex.forEach(w=>out.push({d:k,w})));return out}
+function weeklyPlan(){const plan=S.profile.workPlan||{};return '<div class="card"><div class="row sp"><h3>План на тиждень</h3><span class="sm mut">Повторюється щотижня</span></div>'+['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map((n,i)=>'<div class="row sp" style="margin-top:8px"><b style="width:35px">'+n+'</b><select data-plan="'+i+'" aria-label="'+n+'" style="flex:1"><option value="">Відпочинок</option>'+TPL.map((t,j)=>'<option value="'+j+'" '+(String(plan[i]??'')===String(j)?'selected':'')+'>'+esc(tx(t.n))+'</option>').join('')+'</select>'+(plan[i]!==undefined&&plan[i]!==''?'<button class="ico" aria-label="Почати заплановане тренування" data-tpl="'+Number(plan[i])+'">'+I.r+'</button>':'')+'</div>').join('')+'</div>'}
 function vGym(){
   const all=allWorkouts(),wk=addDays(today(),-6),week=all.filter(x=>x.d>=wk);
   const pr={};all.forEach(({w})=>w.ex.forEach(e=>e.sets.forEach(s=>{if(+s.w>0&&(!pr[e.n]||+s.w>pr[e.n].w))pr[e.n]={w:+s.w,r:+s.r}})));
   const prs=Object.entries(pr).sort((a,b)=>b[1].w-a[1].w).slice(0,8);
   return`<h1>Тренування</h1>
   <div class="kp"><div><b>${week.length}</b><span class="sm mut">тренувань за 7 днів</span></div><div><b>${r0(week.reduce((a,x)=>a+vol(x.w),0)/1000*10)/10} т</b><span class="sm mut">об’єм за тиждень</span></div><div><b>${r0(week.reduce((a,x)=>a+(+x.w.min||0),0))}</b><span class="sm mut">хвилин</span></div></div>
-  <button class="btn w" style="margin-top:12px" data-neww="1">Почати тренування</button>
+  <button class="btn w" style="margin-top:12px" data-neww="1">Почати тренування</button>${weeklyPlan()}
   <div class="card"><h3>Історія</h3>${all.slice(0,25).map(({d,w})=>`<div class="item" data-editw="${esc(w.id)}" data-wd="${d}" style="cursor:pointer"><div class="grow"><div class="nm">${esc(w.n||'Тренування')}</div><div class="sm mut">${esc(fmtD(d))} · ${w.ex.map(e=>esc(e.n)).slice(0,3).join(', ')}${w.ex.length>3?'…':''}</div></div><span class="k">${vol(w)>0?r0(vol(w))+' кг':w.ex.reduce((a,e)=>a+e.sets.reduce((b,s)=>b+(+s.r||0),0),0)>0?w.ex.reduce((a,e)=>a+e.sets.reduce((b,s)=>b+(+s.r||0),0),0)+' повт.':r0(w.min)+' хв'}</span></div>`).join('')||'<div class="empty">Тут з’являться твої тренування</div>'}</div>
   <div class="card"><h3>Рекорди</h3>${prs.map(([n,v])=>`<button class="item" style="width:100%;text-align:left" data-exprog="${esc(n)}">${workMark(n)}<div class="grow nm">${esc(n)}</div><span class="k">${r1(v.w)} кг × ${r0(v.r)}</span>${I.r.replace('<svg ','<svg width="16" height="16" style="color:var(--mut);flex:none" ')}</button>`).join('')||'<div class="empty">Запиши вправи з вагою — тут будуть твої максимуми</div>'}</div>`;
 }
@@ -2146,7 +2148,7 @@ window.addEventListener('notifchange',()=>{if(tab==='meds')render()});
 const sheet=$('#sheet'),sbd=$('#sheetBd');
 let closeT=null;
 function openSheet(h){clearTimeout(closeT);const was=!sheet.classList.contains('hidden')&&!sheet.classList.contains('closing');sheet.classList.remove('closing');sbd.innerHTML='<div class="grab"></div><div class="'+(was?'fadein':'')+'">'+h+'</div>';if(!was){sheet.classList.remove('hidden');sbd.scrollTop=0}}
-function closeSheet(){stopScan();stopPhoto();if(sheet.classList.contains('hidden')||sheet.classList.contains('closing'))return;sheet.classList.add('closing');clearTimeout(closeT);closeT=setTimeout(()=>{sheet.classList.add('hidden');sheet.classList.remove('closing');sbd.innerHTML='';render()},calm()?0:180)}
+function closeSheet(){stopScan();stopPhoto();if($('#wn')){clearInterval(workoutInterval);workoutClock={start:0,total:0};restStop();}if(sheet.classList.contains('hidden')||sheet.classList.contains('closing'))return;sheet.classList.add('closing');clearTimeout(closeT);closeT=setTimeout(()=>{sheet.classList.add('hidden');sheet.classList.remove('closing');sbd.innerHTML='';render()},calm()?0:180)}
 $('#sheetBg').onclick=closeSheet;
 
 // їжа
@@ -2341,10 +2343,13 @@ function workoutClockHTML(){return '<div class="card row sp"><div><div class="sm
 function startW(w,d,id){EXI=-1;W=JSON.parse(JSON.stringify(w));WD=d;WID=id;W.category=W.category||(TPL.find(t=>t.n===W.n||tx(t.n)===W.n)||{}).c||'';W.ex.forEach(e=>{e.mode=e.mode||((e.sets||[]).some(s=>+s.w>0)?'weight':exerciseMode(e.n,W.category));e.sets=e.sets||[];if(e.mode==='time'&&!e.sets.length)e.sets=[{r:'',w:'',sec:30}];});clearInterval(workoutInterval);workoutClock={start:0,total:0};workoutInterval=setInterval(()=>{const el=$('#workClock');if(el)el.textContent=fmtS(workoutSeconds());else if(!$('#wn'))clearInterval(workoutInterval)},1000);editW()}
 // техніка вправи від ШІ (кеш на телефоні)
 let EXI=-1,EXC={};try{EXC=JSON.parse(localStorage.getItem('forma.exinfo')||'{}')}catch(e){}
-function exInfoHTML(n){const o=EXC[n.trim().toLowerCase()];if(o==='load')return'<div class="exi mut">Шукаю техніку…</div>';if(!o)return'';if(o.err)return`<div class="exi mut">${esc(o.err)}</div>`;
+const EX_GUIDES=[{"re":"віджимання|push.up","m":"chest","name":"Груди, трицепси, передні дельти","how":["Постав долоні трохи ширше плечей.","Тримай тулуб і ноги на одній лінії.","Зігни лікті, опусти груди, повернись вгору."],"pose":"push"},{"re":"присідання|squat","m":"legs","name":"Квадрицепси, сідниці","how":["Стопи приблизно на ширині плечей.","Відведи таз назад, зігни коліна.","Піднімися, зберігаючи контроль і опору на стопи."],"pose":"squat"},{"re":"планка|plank","m":"core","name":"М'язи кора, плечі","how":["Спирайся на передпліччя або долоні.","Тримай тулуб рівно, не провалюй поперек.","Дихай рівномірно."],"pose":"plank"},{"re":"підтягування|pull.up","m":"back","name":"Найширші м'язи спини, біцепси","how":["Візьмися за перекладину.","Підтягуйся без розгойдування.","Контрольовано опустися."],"pose":"pull"},{"re":"випади|lunges","m":"legs","name":"Квадрицепси, сідниці","how":["Зроби крок вперед або назад.","Зігни обидва коліна в комфортній амплітуді.","Повернись у вихідне положення."],"pose":"lunge"},{"re":"скручування|crunch","m":"core","name":"Прямий м'яз живота","how":["Ляж на спину, зігни коліна.","Підніми лопатки, не тягни голову руками.","Повільно опустися."],"pose":"crunch"}];
+function localGuide(n){return EX_GUIDES.find(g=>new RegExp(g.re,'i').test(n))}
+function exerciseVisual(g){const front='<circle cx="40" cy="14" r="8"/><path d="M30 25Q40 21 50 25L54 51 48 65 47 97H41L40 67 39 97H33L32 65 26 51ZM30 27 19 33 13 58 19 60 27 40M50 27 61 33 67 58 61 60 53 40"/>';const zones={chest:'<path d="M29 30Q40 25 51 30L50 42H30Z"/><path d="M20 35l-5 19m45-19 5 19" stroke-width="5"/>',legs:'<path d="M33 62h6v28h-6zm8 0h6v28h-6z"/>',core:'<rect x="33" y="43" width="14" height="19" rx="4"/>',back:'<path d="M28 29 40 36 52 29 49 53 40 61 31 53Z"/>'};const poses={push:['M15 67 40 55 73 55 96 62M40 55 40 81 34 89','M15 78 39 67 73 67 96 73M39 67 51 79 34 89'],plank:['M15 67 40 62 73 62 96 72M40 62 40 86 58 86','M15 67 40 62 73 62 96 72M40 62 40 86 58 86'],squat:['M56 27 56 52 56 73 55 90M56 37 78 48','M55 34 45 57 74 68 58 90M55 43 78 52'],pull:['M55 28 55 52 55 79M55 36 32 18 32 8M55 36 78 18 78 8','M55 18 55 42 55 70M55 28 32 31 32 8M55 28 78 31 78 8'],lunge:['M55 27 55 55 55 90M55 55 60 90','M55 38 55 63 30 63 25 90M55 63 77 80 85 90'],crunch:['M20 82 45 82 67 82 81 62 96 82','M24 57 46 73 67 82 81 62 96 82']};const p=poses[g.pose];return '<div class="guidevisual"><svg viewBox="0 0 80 104" role="img" aria-label="'+(g.m==='back'?'Спина':'М’язи спереду')+'" fill="var(--card3)" stroke="var(--mut)" stroke-width="1.5">'+front+'<g fill="var(--acc)" stroke="var(--acc)">'+zones[g.m]+'</g></svg><div><svg viewBox="0 0 220 104" role="img" aria-label="Дві схематичні фази вправи" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 91H105M115 91H215" stroke="var(--mut)" stroke-width="1"/>'+p.map((d,i)=>'<g transform="translate('+i*110+' 0)"><path d="'+d+'"/><circle cx="'+(g.pose==='push'||g.pose==='plank'?10:g.pose==='crunch'?20:55)+'" cy="'+(g.pose==='push'||g.pose==='plank'?(i?72:61):g.pose==='crunch'?(i?51:76):g.pose==='pull'?(i?12:22):i?28:20)+'" r="6" fill="var(--acc)" stroke="none"/></g>').join('')+'</svg><div class="sm mut">Початок → рух</div></div></div><div class="hint">Схематична ілюстрація, не повна анатомічна модель.</div>'}
+function exInfoHTML(n){const g=localGuide(n);if(g)return '<div class="exi">'+exerciseVisual(g)+'<b>'+esc(g.name)+'</b><ol>'+g.how.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></div>';const o=EXC[n.trim().toLowerCase()];if(o==='load')return'<div class="exi mut">Шукаю техніку…</div>';if(!o)return'';if(o.err)return`<div class="exi mut">${esc(o.err)}</div>`;
   return`<div class="exi"><div class="lbl" style="margin-top:0">Що працює</div><div>${esc(o.m)}</div><div class="lbl">Як робити</div><ol>${(o.how||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>${(o.err2||[]).length?`<div class="lbl">Часті помилки</div><ol>${o.err2.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}</div>`}
 async function exInfo(i){const e=W.ex[i];if(!e||!e.n.trim())return;if(EXI===i){EXI=-1;editW();return}EXI=i;const key=e.n.trim().toLowerCase();
-  if(EXC[key]&&EXC[key]!=='load'&&!EXC[key].err){editW();return}
+  if(localGuide(e.n)){editW();return}if(EXC[key]&&EXC[key]!=='load'&&!EXC[key].err){editW();return}
   const ai=await getAI();if(!ai){EXC[key]={err:window.claude?'ШІ тут недоступний.':'Щоб бачити техніку, встав ключ Gemini в Налаштуваннях.'};editW();delete EXC[key];return}
   EXC[key]='load';editW();
   const en=LANG==='en';const prompt=`Поясни техніку вправи «${e.n}» для новачка в залі, коротко і простими словами${en?', in English':', українською'}. Відповідай ТІЛЬКИ JSON: {"m":"які м’язи працюють (одне речення)","how":["3–4 короткі кроки"],"err":["2–3 часті помилки"]}. Якщо це не фізична вправа — {"error":"unknown"}.`;
@@ -2604,7 +2609,7 @@ document.addEventListener('input',e=>{
   if(ds.rcg!==undefined||t.id==='rcOut'||t.id==='rcP'){recRead();recSum()}
 });
 document.addEventListener('change',e=>{
-  const t=e.target;if(t.dataset.exmode!==undefined&&W){W.ex[+t.dataset.exmode].mode=t.value;editW();return}const k=t.dataset.pf;if(!k)return;const p=S.profile;
+  const t=e.target;if(t.dataset.plan!==undefined){S.profile.workPlan={...(S.profile.workPlan||{}),[t.dataset.plan]:t.value};touch('main');render();return}if(t.dataset.exmode!==undefined&&W){W.ex[+t.dataset.exmode].mode=t.value;editW();return}const k=t.dataset.pf;if(!k)return;const p=S.profile;
   if(k==='sex')p.sex=t.value;else if(k==='act')p.act=+t.value;
   else if(k==='w'){const kg=num(t.value);if(kg>=25&&kg<=350){p.w=r1(kg);const td=today();S.weights=S.weights.filter(x=>x.d!==td);S.weights.push({d:td,kg:p.w})}}
   else if(k==='tw'){const v=num(t.value);p.tw=v>=25&&v<=350?r1(v):0}
