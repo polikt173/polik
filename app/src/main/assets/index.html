@@ -2015,7 +2015,7 @@ function vSet(){
   <div class="sec-t">Дані</div>
   <div class="card"><div class="sync" id="sync">${syncHTML()}</div>
   <button class="btn dang w" style="margin-top:12px" data-reset="1">${resetArm?'Точно? Натисни ще раз — все зітреться':'Стерти всі дані'}</button></div>
-  <div class="hint" style="text-align:center;margin-top:16px">Форма 2.21</div>`;
+  <div class="hint" style="text-align:center;margin-top:16px">Форма 2.24</div>`;
 }
 
 // ---------- ліки, добавки, нагадування ----------
@@ -2067,18 +2067,34 @@ function updWidget(){updLogged();if(!window.Native||!Native.setWidget)return;con
   const j=JSON.stringify({d:today(),k:r0(s.k),kt:T.kcal,p:r0(s.p),pt:T.prot,f:r0(s.f),ft:T.fat,c:r0(s.c),ct:T.carb,w:r0(lq.tot),wt:wGoal(today()),ex:d.ex.length,en:LANG==='en'?1:0});if(j===wLast)return;wLast=j;try{Native.setWidget(j)}catch(e){}}
 // резервна копія
 function exportData(){
-  const txt=JSON.stringify({app:'forma',v:1,at:new Date().toISOString(),data:{profile:S.profile,custom:S.custom,weights:S.weights,meds:S.meds,rem:S.rem,sets:S.sets,recipes:S.recipes,days:S.days}});
+  const txt=JSON.stringify({app:'forma',v:2,at:new Date().toISOString(),data:{profile:S.profile,custom:S.custom,weights:S.weights,meds:S.meds,rem:S.rem,sets:S.sets,recipes:S.recipes,review:S.review||null,days:S.days}});
   const name='forma-'+today()+'.json';
   if(window.Native&&Native.saveFile){try{Native.saveFile(name,txt);return}catch(e){}}
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('Файл збережено')}catch(e){toast('Не вдалося зберегти файл')}
 }
 window.onNativeSaved=ok=>toast(ok?'Файл збережено':'Файл не збережено');
 let IMP=null;
-function readImport(file){const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!o||o.app!=='forma'||!o.data||typeof o.data.days!=='object')throw 0;IMP=o.data;
-  const el=$('#impR');if(el)el.innerHTML=`<div class="hint" style="margin-top:10px">У файлі ${Object.keys(IMP.days).length} днів записів.</div><div class="hint">Записи з файлу додадуться до поточних, а однакові дні заміняться днями з файлу.</div><button class="btn w" style="margin-top:8px" data-impok="1">Відновити з файлу</button>`}catch(_){IMP=null;toast('Це не файл резервної копії Форми')}};r.onerror=()=>toast('Не вдалося прочитати файл');r.readAsText(file)}
-function applyImport(){const d=IMP;if(!d)return;
-  const byId=(a,b)=>{const m=new Map((a||[]).map(x=>[x.id,x]));(Array.isArray(b)?b:[]).forEach(x=>x&&x.id&&m.set(x.id,x));return[...m.values()]};
-  if(d.profile&&typeof d.profile==='object')S.profile=Object.assign(PDEF(),d.profile);
+function parseFormaBackup(raw){
+ const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+ let o=raw;for(let i=0;i<3&&typeof o==='string';i++){const s=o.replace(/^\uFEFF/,'').trim();if(!s)throw Error('Файл порожній');try{o=JSON.parse(s)}catch(e){throw Error('Файл не є коректним JSON або пошкоджений')}}
+ if(!obj(o))throw Error('Невідомий формат файлу');
+ if(o.app&&String(o.app).toLowerCase()!=='forma')throw Error('Це копія іншої програми');
+ let d=o.app?o.data:o['forma.v1']??o.data??o;
+ if(typeof d==='string'){try{d=JSON.parse(d.replace(/^\uFEFF/,'').trim())}catch(e){throw Error('Пошкоджені дані копії')}}
+ if(!obj(d)||!obj(d.days)||(!o.app&&!obj(d.profile)&&!['custom','weights','meds','recipes','sets','rem'].some(k=>Array.isArray(d[k]))))throw Error('Не знайдено структуру записів Форми');
+ const clean={days:{}};if(obj(d.profile)){clean.profile={...d.profile};delete clean.profile.__proto__;delete clean.profile.constructor;delete clean.profile.prototype}
+ for(const k of ['custom','weights','meds','rem','sets','recipes']){if(d[k]!==undefined&&!Array.isArray(d[k]))throw Error('Некоректний розділ: '+k);if(Array.isArray(d[k]))clean[k]=d[k].filter(obj)}
+ if(obj(d.review))clean.review=d.review;
+ for(const [k,v] of Object.entries(d.days)){if(!/^\d{4}-\d\d-\d\d$/.test(k)||!obj(v))throw Error('Некоректна дата або запис: '+k);if(v.food!==undefined&&!Array.isArray(v.food)||v.ex!==undefined&&!Array.isArray(v.ex))throw Error('Пошкоджені записи за '+k);clean.days[k]={food:(v.food||[]).filter(obj),ex:(v.ex||[]).filter(obj).map(w=>({...w,ex:Array.isArray(w.ex)?w.ex.filter(obj).map(e=>({...e,sets:Array.isArray(e.sets)?e.sets.filter(obj):[]})):[]})),water:+v.water||0,mt:obj(v.mt)?v.mt:{},smoke:smokeClean(v.smoke)}}
+ return clean;
+}
+function importMessage(msg){const el=$('#impR');if(el)el.innerHTML='<div class="hint" style="margin-top:10px">'+esc(msg)+'</div>';toast(msg)}
+function previewImport(raw){IMP=null;try{IMP=parseFormaBackup(raw);const el=$('#impR');if(!el){IMP=null;return}const days=Object.keys(IMP.days),food=Object.values(IMP.days).reduce((a,d)=>a+d.food.length,0),work=Object.values(IMP.days).reduce((a,d)=>a+d.ex.length,0);el.innerHTML='<div class="hint" style="margin-top:10px">Днів: '+days.length+' · Записів їжі: '+food+' · Тренувань: '+work+'</div><div class="hint">Однакові дні заміняться днями з файлу. Перед відновленням поточні дані збережуться локально.</div><button class="btn w" style="margin-top:8px" data-impok="1">Відновити з файлу</button>'}catch(e){importMessage(e.message||'Не вдалося прочитати копію')}}
+function readImport(file){if(!file)return;IMP=null;if(file.size>20*1024*1024){importMessage('Файл перевищує 20 МБ');return}const r=new FileReader();r.onload=()=>previewImport(r.result);r.onerror=()=>importMessage('Не вдалося прочитати файл');r.readAsText(file)}
+window.onNativeImport=(ok,txt)=>{if(ok)previewImport(txt);else if(txt)importMessage(txt)};
+function applyImport(){const d=IMP;if(!d)return;try{localStorage.setItem('forma.preimport',JSON.stringify(S))}catch(e){importMessage('Не вдалося створити страховочну копію. Відновлення скасовано.');return}
+  const byId=(a,b)=>{const m=new Map((a||[]).map(x=>[x.id||nid(),x]));(Array.isArray(b)?b:[]).forEach(x=>{if(x){const id=x.id||nid();m.set(id,{...x,id})}});return[...m.values()]};
+  if(d.profile&&typeof d.profile==='object')S.profile=Object.assign(PDEF(),d.profile);if(d.review)S.review=d.review;
   S.custom=byId(S.custom,d.custom);S.meds=byId(S.meds,d.meds);S.rem=byId(S.rem,d.rem);S.sets=byId(S.sets,d.sets);S.recipes=byId(S.recipes,d.recipes);
   const wm=new Map(S.weights.map(x=>[x.d,x]));(Array.isArray(d.weights)?d.weights:[]).forEach(x=>x&&x.d&&+x.kg&&wm.set(x.d,{d:x.d,kg:+x.kg}));S.weights=[...wm.values()];
   Object.keys(d.days||{}).forEach(k=>{if(!/^\d{4}-\d\d-\d\d$/.test(k))return;const v=d.days[k]||{};S.days[k]={food:Array.isArray(v.food)?v.food:[],ex:Array.isArray(v.ex)?v.ex:[],water:+v.water||0,mt:(v.mt&&typeof v.mt==='object')?v.mt:{},smoke:smokeClean(v.smoke)};if(coll)dirty.add('d-'+k)});
@@ -2523,7 +2539,7 @@ document.addEventListener('click',e=>{
   if(ds.rest!==undefined){if(+ds.rest>0)restStart(+ds.rest);else restStop();return}
   if(ds.exprog){exProg(ds.exprog);return}
   if(ds.exp){exportData();return}
-  if(ds.imp){const f=$('#impF');if(f){f.value='';f.click()}return}
+  if(ds.imp){IMP=null;const el=$('#impR');if(el)el.innerHTML='';if(window.Native&&Native.importFile){try{Native.importFile();return}catch(e){}}const f=$('#impF');if(f){f.value='';f.click()}return}
   if(ds.impok){applyImport();return}
   if(ds.batt){try{Native.openBattery()}catch(e){}return}
   if(ds.phcam){photoCam();return}

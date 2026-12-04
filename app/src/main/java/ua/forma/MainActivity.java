@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private PermissionRequest pending;
     private SharedPreferences prefs;
-    private static final int REQ_FILE = 10, REQ_SAVE = 11;
+    private static final int REQ_FILE = 10, REQ_SAVE = 11, REQ_IMPORT = 12;
     private ValueCallback<Uri[]> fileCb;
     private String pendingText;
 
@@ -46,6 +46,25 @@ public class MainActivity extends Activity {
             com.google.zxing.integration.android.IntentResult scan = com.google.zxing.integration.android.IntentIntegrator.parseActivityResult(code, result, data);
             String value = scan == null ? null : scan.getContents();
             if (web != null) web.evaluateJavascript("window.onNativeBarcode&&window.onNativeBarcode(" + (value == null ? "null" : org.json.JSONObject.quote(value)) + ")", null);
+            return;
+        }
+        if (code == REQ_IMPORT) {
+            if (result != RESULT_OK || data == null || data.getData() == null) return;
+            final Uri uri = data.getData();
+            new Thread(() -> {
+                boolean ok=false; String txt="";
+                try (java.io.InputStream in=getContentResolver().openInputStream(uri); java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()) {
+                    if(in==null) throw new java.io.IOException("empty stream");
+                    byte[] buf=new byte[8192]; int n;
+                    while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>20*1024*1024)throw new java.io.IOException("large");}
+                    byte[] bytes=out.toByteArray();
+                    if(bytes.length>=2 && ((bytes[0]==(byte)0xff && bytes[1]==(byte)0xfe)||(bytes[0]==(byte)0xfe && bytes[1]==(byte)0xff))) txt=new String(bytes,java.nio.charset.StandardCharsets.UTF_16);
+                    else txt=new String(bytes,StandardCharsets.UTF_8);
+                    ok=true;
+                } catch(Exception e){txt="Не вдалося прочитати файл або він перевищує 20 МБ";}
+                final boolean success=ok;final String payload=txt;
+                runOnUiThread(()->{if(web!=null)web.evaluateJavascript("window.onNativeImport&&window.onNativeImport("+success+","+org.json.JSONObject.quote(payload)+")",null);});
+            }).start();
             return;
         }
         if (code == REQ_FILE) {
@@ -155,6 +174,12 @@ public class MainActivity extends Activity {
             });
         }
         // Резервна копія: користувач сам вибирає, куди зберегти файл
+        @JavascriptInterface public void importFile() {
+            runOnUiThread(()->{
+                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                try{startActivityForResult(i,REQ_IMPORT);}catch(Exception e){if(web!=null)web.evaluateJavascript("window.onNativeImport&&window.onNativeImport(false,'Не вдалося відкрити файли')",null);}
+            });
+        }
         @JavascriptInterface public void saveFile(String name, String text) {
             pendingText = text;
             runOnUiThread(() -> {
