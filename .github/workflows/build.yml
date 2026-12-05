@@ -17,8 +17,26 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle assembleDebug --no-daemon
-      - run: cp app/build/outputs/apk/debug/app-debug.apk Forma.apk
+      - name: Build with permanent signing key
+        env:
+          FORMA_KEYSTORE_BASE64: ${{ secrets.FORMA_KEYSTORE_BASE64 }}
+          FORMA_KEYSTORE_PASSWORD: ${{ secrets.FORMA_KEYSTORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ -z "$FORMA_KEYSTORE_BASE64" || -z "$FORMA_KEYSTORE_PASSWORD" ]]; then
+            echo "::error::Configure FORMA_KEYSTORE_BASE64 and FORMA_KEYSTORE_PASSWORD repository secrets before publishing."
+            exit 1
+          fi
+          export FORMA_KEYSTORE_PATH="$RUNNER_TEMP/forma-signing.p12"
+          trap 'rm -f "$FORMA_KEYSTORE_PATH"' EXIT
+          printf '%s' "$FORMA_KEYSTORE_BASE64" | base64 --decode > "$FORMA_KEYSTORE_PATH"
+          gradle assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk Forma.apk
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs Forma.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Forma-apk

@@ -9,6 +9,22 @@ android {
         versionCode 37
         versionName '2.26'
     }
+    signingConfigs {
+        stable {
+            if (System.getenv('FORMA_KEYSTORE_PATH')) {
+                storeFile file(System.getenv('FORMA_KEYSTORE_PATH'))
+                storePassword System.getenv('FORMA_KEYSTORE_PASSWORD')
+                keyAlias 'forma'
+                keyPassword System.getenv('FORMA_KEYSTORE_PASSWORD')
+                storeType 'PKCS12'
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.stable
+        }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
