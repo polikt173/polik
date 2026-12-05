@@ -97,20 +97,20 @@ public class MainActivity extends Activity {
     // Міст для сторінки: нагадування і дозвіл на сповіщення
     class Native {
         @JavascriptInterface public void offRequest(String id, String kind, String value) {
-            if (id == null || !id.matches("[a-zA-Z0-9]{1,40}") || value == null || value.length()>200 || (!"product".equals(kind) && !"search".equals(kind))) return;
+            if (id == null || !id.matches("[a-zA-Z0-9]{1,40}") || value == null || value.length()>200 || (!"product".equals(kind) && !"search".equals(kind) && !"market".equals(kind))) return;
             if ("product".equals(kind) && !value.matches("[0-9]{8,14}")) return;
             new Thread(() -> {
                 int status=0; String body="";
                 String fields="code,product_name,product_name_uk,product_name_en,brands,nutriments,serving_quantity,product_quantity_unit,quantity,categories_tags,last_modified_t";
                 try {
                     String enc=java.net.URLEncoder.encode(value,"UTF-8");
-                    String primary="product".equals(kind)?"https://world.openfoodfacts.org/api/v2/product/"+enc+"?fields="+fields:"https://search.openfoodfacts.org/search?q="+enc+"&page_size=25&langs=uk,en&fields="+fields;
+                    String primary="market".equals(kind)?"https://world.openfoodfacts.org/api/v2/search?brands_tags="+enc+"&countries_tags=en:ukraine&page_size=100&fields="+fields:"product".equals(kind)?"https://world.openfoodfacts.org/api/v2/product/"+enc+"?fields="+fields:"https://search.openfoodfacts.org/search?q="+enc+"&page_size=25&langs=uk,en&fields="+fields;
                     String fallback="https://world.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=25&search_terms="+enc+"&fields="+fields;
-                    String[] urls="product".equals(kind)?new String[]{primary}:new String[]{primary,fallback};
+                    String[] urls=("product".equals(kind)||"market".equals(kind))?new String[]{primary}:new String[]{primary,fallback};
                     for(String url:urls){
                         java.net.HttpURLConnection conn=null;
                         try{
-                            conn=(java.net.HttpURLConnection)new java.net.URL(url).openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(5000);conn.setReadTimeout(6000);conn.setRequestProperty("User-Agent","Forma/2.21 (https://github.com/polikt173/polik)");conn.setRequestProperty("Accept","application/json");status=conn.getResponseCode();
+                            conn=(java.net.HttpURLConnection)new java.net.URL(url).openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(5000);conn.setReadTimeout(6000);conn.setRequestProperty("User-Agent","Forma/2.25 (https://github.com/polikt173/polik)");conn.setRequestProperty("Accept","application/json");status=conn.getResponseCode();
                             if(status>=200&&status<300){try(java.io.InputStream in=conn.getInputStream();java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>2000000)throw new java.io.IOException("Response too large");}body=out.toString("UTF-8");}new org.json.JSONObject(body);break;}
                         }catch(Exception e){status=0;body="";}finally{if(conn!=null)conn.disconnect();}
                     }
