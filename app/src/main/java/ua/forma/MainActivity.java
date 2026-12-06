@@ -96,6 +96,13 @@ public class MainActivity extends Activity {
 
     // Міст для сторінки: нагадування і дозвіл на сповіщення
     class Native {
+        @JavascriptInterface public void openExternal(String url) {
+            if (url == null || url.length()>2000) return;
+            Uri uri=Uri.parse(url);
+            if (!"https".equals(uri.getScheme()) || !"www.google.com".equals(uri.getHost()) || !"/search".equals(uri.getPath())) return;
+            runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception ignored){}});
+        }
+
         @JavascriptInterface public void offRequest(String id, String kind, String value) {
             if (id == null || !id.matches("[a-zA-Z0-9]{1,40}") || value == null || value.length()>200 || (!"product".equals(kind) && !"search".equals(kind) && !"market".equals(kind))) return;
             if ("product".equals(kind) && !value.matches("[0-9]{8,14}")) return;
